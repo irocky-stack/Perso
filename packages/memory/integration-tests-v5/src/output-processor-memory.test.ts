@@ -159,9 +159,8 @@ describe('Output Processor Memory Persistence Integration', () => {
     await new Promise(resolve => setTimeout(resolve, 100));
 
     // Retrieve messages from storage directly
-    const savedMessages = await storage.getMessages({
+    const { messages: savedMessages } = await storage.listMessages({
       threadId,
-      format: 'v2',
     });
 
     // Find the assistant message
@@ -242,9 +241,8 @@ describe('Output Processor Memory Persistence Integration', () => {
     await new Promise(resolve => setTimeout(resolve, 100));
 
     // Retrieve messages from storage directly
-    const savedMessages = await storage.getMessages({
+    const savedMessages = await storage.listMessages({
       threadId,
-      format: 'v2',
     });
 
     // Find the assistant message
@@ -418,9 +416,8 @@ describe('Output Processor Memory Persistence Integration', () => {
     await new Promise(resolve => setTimeout(resolve, 100));
 
     // Retrieve from storage
-    const savedMessages = await storage.getMessages({
+    const savedMessages = await storage.listMessages({
       threadId,
-      format: 'v2',
     });
 
     const assistantMessage = savedMessages.find((m: any) => m.role === 'assistant');
@@ -541,9 +538,8 @@ describe('Output Processor Memory Persistence Integration', () => {
     await new Promise(resolve => setTimeout(resolve, 100));
 
     // Simulate page refresh - retrieve messages from storage
-    const messagesAfterRefresh = await storage.getMessages({
+    const messagesAfterRefresh = await storage.listMessages({
       threadId,
-      format: 'v2',
     });
 
     // Find the assistant message

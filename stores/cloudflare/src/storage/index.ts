@@ -32,7 +32,7 @@ import { StoreOperationsCloudflare } from './domains/operations';
 import { ScoresStorageCloudflare } from './domains/scores';
 import { WorkflowsStorageCloudflare } from './domains/workflows';
 import { isWorkersConfig } from './types';
-import type { CloudflareStoreConfig, RecordTypes } from './types';
+import type { CloudflareStoreConfig, ListOptions, RecordTypes } from './types';
 
 export class CloudflareStore extends MastraStorage {
   stores: StorageDomains;
@@ -226,17 +226,6 @@ export class CloudflareStore extends MastraStorage {
     return this.stores.memory.saveMessages(args);
   }
 
-  public async getMessages(args: StorageGetMessagesArg & { format?: 'v1' }): Promise<MastraMessageV1[]>;
-  public async getMessages(args: StorageGetMessagesArg & { format: 'v2' }): Promise<MastraMessageV2[]>;
-  public async getMessages({
-    threadId,
-    resourceId,
-    selectBy,
-    format,
-  }: StorageGetMessagesArg & { format?: 'v1' | 'v2' }): Promise<MastraMessageV1[] | MastraMessageV2[]> {
-    return this.stores.memory.getMessages({ threadId, resourceId, selectBy, format });
-  }
-
   async updateWorkflowResults({
     workflowName,
     runId,
@@ -353,12 +342,6 @@ export class CloudflareStore extends MastraStorage {
     return this.stores.memory.getThreadsByResourceIdPaginated(args);
   }
 
-  async getMessagesPaginated(
-    args: StorageGetMessagesArg,
-  ): Promise<PaginationInfo & { messages: MastraMessageV1[] | MastraMessageV2[] }> {
-    return this.stores.memory.getMessagesPaginated(args);
-  }
-
   async updateMessages(args: {
     messages: Partial<Omit<MastraMessageV2, 'createdAt'>> &
       {
@@ -449,5 +432,9 @@ export class CloudflareStore extends MastraStorage {
 
   async close(): Promise<void> {
     // No explicit cleanup needed
+  }
+
+  async listNamespaceKeys(tableName: TABLE_NAMES, options?: ListOptions) {
+    return (this.stores.operations as StoreOperationsCloudflare).listNamespaceKeys(tableName, options);
   }
 }

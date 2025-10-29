@@ -1,7 +1,12 @@
 import { convertMessages } from '@mastra/core/agent';
 import { RuntimeContext } from '@mastra/core/di';
-import type { MastraMemory } from '@mastra/core/memory';
-import type { StorageGetMessagesArg, ThreadSortOptions } from '@mastra/core/storage';
+import type { MastraMemory, MessageDeleteInput } from '@mastra/core/memory';
+import type {
+  MastraMessageFormat,
+  StorageGetMessagesArg,
+  StorageListMessagesInput,
+  ThreadSortOptions,
+} from '@mastra/core/storage';
 import { generateEmptyFromSchema } from '@mastra/core/utils';
 import { HTTPException } from '../http-exception';
 import type { Context } from '../types';
@@ -339,49 +344,33 @@ export async function deleteThreadHandler({
   }
 }
 
-export async function getMessagesPaginatedHandler({
-  mastra,
-  threadId,
-  resourceId,
-  selectBy,
-  format,
-}: StorageGetMessagesArg & Pick<MemoryContext, 'mastra'>) {
-  try {
-    validateBody({ threadId });
-
-    const storage = mastra.getStorage();
-
-    if (!storage) {
-      throw new HTTPException(400, { message: 'Storage is not initialized' });
-    }
-
-    const thread = await storage.getThreadById({ threadId: threadId! });
-
-    if (!thread) {
-      throw new HTTPException(404, { message: 'Thread not found' });
-    }
-
-    const result = await storage.getMessagesPaginated({ threadId: threadId!, resourceId, selectBy, format });
-    return result;
-  } catch (error) {
-    return handleError(error, 'Error getting messages');
-  }
-}
-
 export async function getMessagesHandler({
   mastra,
   agentId,
   threadId,
-  limit,
   runtimeContext,
-}: Pick<MemoryContext, 'mastra' | 'agentId' | 'threadId' | 'runtimeContext'> & {
-  limit?: number;
-}) {
-  if (limit !== undefined && (!Number.isInteger(limit) || limit <= 0)) {
-    throw new HTTPException(400, { message: 'Invalid limit: must be a positive integer' });
-  }
+  ...listMessagesParams
+}: Pick<MemoryContext, 'mastra' | 'agentId' | 'threadId' | 'runtimeContext'> &
+  Omit<StorageListMessagesInput, 'threadId'>) {
   try {
     validateBody({ threadId });
+
+    // Validate limit if provided
+    if (
+      listMessagesParams.limit !== undefined &&
+      listMessagesParams.limit !== false &&
+      (!Number.isInteger(listMessagesParams.limit) || listMessagesParams.limit <= 0)
+    ) {
+      throw new HTTPException(400, { message: 'Invalid limit: must be a positive integer or false' });
+    }
+
+    // Validate offset if provided
+    if (
+      listMessagesParams.offset !== undefined &&
+      (!Number.isInteger(listMessagesParams.offset) || listMessagesParams.offset < 0)
+    ) {
+      throw new HTTPException(400, { message: 'Invalid offset: must be a non-negative integer' });
+    }
 
     const memory = await getMemoryFromContext({ mastra, agentId, runtimeContext });
 
@@ -394,14 +383,30 @@ export async function getMessagesHandler({
       throw new HTTPException(404, { message: 'Thread not found' });
     }
 
-    const result = await memory.query({
+    // Use listMessages API - always returns v2 format
+    const result = await memory.storage.listMessages({
       threadId: threadId!,
-      ...(limit && { selectBy: { last: limit } }),
+      resourceId: listMessagesParams.resourceId,
+      limit: listMessagesParams.limit,
+      offset: listMessagesParams.offset,
+      filter: listMessagesParams.filter,
+      include: listMessagesParams.include,
     });
-    const uiMessages = convertMessages(result.messagesV2).to('AIV5.UI');
-    return { messages: result.messages, uiMessages, legacyMessages: result.uiMessages };
+
+    const uiMessages = convertMessages(result.messages).to('AIV5.UI');
+    const legacyMessages = convertMessages(result.messages).to('AIV4.UI');
+
+    return {
+      messages: result.messages,
+      uiMessages,
+      legacyMessages,
+      total: result.total,
+      page: result.page,
+      perPage: result.perPage,
+      hasMore: result.hasMore,
+    };
   } catch (error) {
-    return handleError(error, 'Error getting messages');
+    return handleError(error, 'Error listing messages');
   }
 }
 
@@ -508,7 +513,7 @@ export async function deleteMessagesHandler({
   messageIds,
   runtimeContext,
 }: Pick<MemoryContext, 'mastra' | 'agentId' | 'runtimeContext'> & {
-  messageIds: string | string[] | { id: string } | { id: string }[];
+  messageIds: MessageDeleteInput;
 }) {
   try {
     if (messageIds === undefined || messageIds === null) {
@@ -521,7 +526,7 @@ export async function deleteMessagesHandler({
     }
 
     // Delete the messages - let the memory method handle validation
-    await memory.deleteMessages(messageIds as any);
+    await memory.deleteMessages(messageIds);
 
     // Count messages for response
     let count = 1;

@@ -8,6 +8,8 @@ import type {
   GetMemoryThreadMessagesParams,
   GetMemoryThreadMessagesPaginatedParams,
   GetMemoryThreadMessagesPaginatedResponse,
+  ListMemoryThreadMessagesParams,
+  ListMemoryThreadMessagesResponse,
 } from '../types';
 
 import { runtimeContextQueryString } from '../utils';
@@ -63,23 +65,6 @@ export class MemoryThread extends BaseResource {
   }
 
   /**
-   * Retrieves messages associated with the thread
-   * @param params - Optional parameters including limit for number of messages to retrieve and runtime context
-   * @returns Promise containing thread messages and UI messages
-   */
-  getMessages(
-    params?: GetMemoryThreadMessagesParams & { runtimeContext?: RuntimeContext | Record<string, any> },
-  ): Promise<GetMemoryThreadMessagesResponse> {
-    const query = new URLSearchParams({
-      agentId: this.agentId,
-      ...(params?.limit ? { limit: params.limit.toString() } : {}),
-    });
-    return this.request(
-      `/api/memory/threads/${this.threadId}/messages?${query.toString()}${runtimeContextQueryString(params?.runtimeContext, '&')}`,
-    );
-  }
-
-  /**
    * Retrieves paginated messages associated with the thread with advanced filtering and selection options
    * @param params - Pagination parameters including selectBy criteria, page, perPage, date ranges, message inclusion options, and runtime context
    * @returns Promise containing paginated thread messages with pagination metadata (total, page, perPage, hasMore)
@@ -97,6 +82,72 @@ export class MemoryThread extends BaseResource {
     });
     return this.request(
       `/api/memory/threads/${this.threadId}/messages/paginated?${query.toString()}${runtimeContextQueryString(runtimeContext, '&')}`,
+    );
+  }
+
+  /**
+   * Lists messages with advanced filtering and context inclusion options.
+   * Always returns messages in v2 format.
+   *
+   * @param params - Parameters for listing messages
+   * @param params.limit - Number of messages to return. Use `false` to retrieve ALL messages (⚠️ use with caution).
+   *                       Defaults to 40 if not specified.
+   * @param params.offset - Number of messages to skip. Use with `limit` for pagination. Defaults to 0.
+   * @param params.filter - Filtering options
+   * @param params.filter.dateRange - Filter messages by creation date range
+   * @param params.include - Array of message IDs with context (previous/next messages) to include
+   * @param params.resourceId - Optional resource ID for filtering
+   * @param params.runtimeContext - Optional runtime context to pass as query parameter
+   * @returns Promise containing list of messages (v2 format) with pagination metadata (total, page, perPage, hasMore)
+   *
+   * @example
+   * // Get first 50 messages
+   * await thread.listMessages({ limit: 50 });
+   *
+   * @example
+   * // Get messages 20-39 (page 2, with 20 per page)
+   * await thread.listMessages({ limit: 20, offset: 20 });
+   *
+   * @example
+   * // Get ALL messages (use with caution)
+   * await thread.listMessages({ limit: false });
+   *
+   * @example
+   * // Get 10 messages created after yesterday
+   * await thread.listMessages({
+   *   limit: 10,
+   *   filter: {
+   *     dateRange: { start: new Date('2024-01-01') }
+   *   }
+   * });
+   *
+   * @example
+   * // Get messages between two dates
+   * await thread.listMessages({
+   *   limit: 100,
+   *   filter: {
+   *     dateRange: {
+   *       start: new Date('2024-01-01'),
+   *       end: new Date('2024-01-31')
+   *     }
+   *   }
+   * });
+   */
+  listMessages({
+    runtimeContext,
+    ...params
+  }: ListMemoryThreadMessagesParams & {
+    runtimeContext?: RuntimeContext | Record<string, any>;
+  } = {}): Promise<ListMemoryThreadMessagesResponse> {
+    const query = new URLSearchParams({
+      agentId: this.agentId,
+    });
+    return this.request(
+      `/api/memory/threads/${this.threadId}/messages?${query.toString()}${runtimeContextQueryString(runtimeContext, '&')}`,
+      {
+        method: 'POST',
+        body: params,
+      },
     );
   }
 

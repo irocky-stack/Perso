@@ -459,20 +459,7 @@ export class PostgresPerformanceTest {
 
     // Test getMessages
     const threadId = 'thread_0';
-    results.push(await this.measureOperation('getMessages', () => this.store.getMessages({ threadId }), scenario));
-
-    // Test getMessagesPaginated
-    results.push(
-      await this.measureOperation(
-        'getMessagesPaginated',
-        () =>
-          this.store.getMessagesPaginated({
-            threadId,
-            selectBy: { pagination: { page: 0, perPage: 20 } },
-          }),
-        scenario,
-      ),
-    );
+    results.push(await this.measureOperation('listMessages', () => this.store.listMessages({ threadId }), scenario));
 
     // Test getEvals (if evals exist)
     try {

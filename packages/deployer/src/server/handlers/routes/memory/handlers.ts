@@ -1,6 +1,7 @@
 import type { Mastra } from '@mastra/core';
 import type {
   StorageGetMessagesArg,
+  StorageListMessagesInput,
   MastraMessageFormat,
   ThreadOrderBy,
   ThreadSortDirection,
@@ -16,7 +17,6 @@ import {
   updateThreadHandler as getOriginalUpdateThreadHandler,
   deleteThreadHandler as getOriginalDeleteThreadHandler,
   getMessagesHandler as getOriginalGetMessagesHandler,
-  getMessagesPaginatedHandler as getOriginalGetMessagesPaginatedHandler,
   getWorkingMemoryHandler as getOriginalGetWorkingMemoryHandler,
   updateWorkingMemoryHandler as getOriginalUpdateWorkingMemoryHandler,
   searchMemoryHandler as getOriginalSearchMemoryHandler,
@@ -223,49 +223,28 @@ export async function getMessagesHandler(c: Context) {
     const mastra: Mastra = c.get('mastra');
     const agentId = c.req.query('agentId');
     const threadId = c.req.param('threadId');
-    const limit = parseLimit(c.req.query('limit'));
     const runtimeContext = c.get('runtimeContext');
 
-    const result = await getOriginalGetMessagesHandler({
-      mastra,
-      agentId,
-      threadId,
-      limit,
-      runtimeContext,
-    });
+    // Parse body parameters for listMessages
+    const body = (await c.req.json().catch(() => ({}))) as Partial<Omit<StorageListMessagesInput, 'threadId'>>;
 
-    return c.json(result);
-  } catch (error) {
-    return handleError(error, 'Error getting messages');
-  }
-}
-
-export async function getMessagesPaginatedHandler(c: Context) {
-  try {
-    const mastra: Mastra = c.get('mastra');
-    const threadId = c.req.param('threadId');
-    const resourceId = c.req.query('resourceId');
-    const format = (c.req.query('format') || 'v1') as MastraMessageFormat;
-    const selectByArgs = c.req.query('selectBy');
-
-    let selectBy = {} as StorageGetMessagesArg['selectBy'];
-
-    if (selectByArgs) {
-      try {
-        selectBy = JSON.parse(selectByArgs);
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      } catch (_error) {
-        // swallow
+    // Parse filter.dateRange dates if provided
+    if (body.filter?.dateRange) {
+      if (body.filter.dateRange.start) {
+        body.filter.dateRange.start = new Date(body.filter.dateRange.start);
+      }
+      if (body.filter.dateRange.end) {
+        body.filter.dateRange.end = new Date(body.filter.dateRange.end);
       }
     }
 
-    const result = await getOriginalGetMessagesPaginatedHandler({
+    const result = (await getOriginalGetMessagesHandler({
       mastra,
+      agentId,
       threadId,
-      resourceId,
-      format,
-      selectBy,
-    });
+      runtimeContext,
+      ...body,
+    } as any)) as any;
 
     return c.json(result);
   } catch (error) {

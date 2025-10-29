@@ -19,12 +19,13 @@ import type { MastraMessageV2, StorageThreadType } from '../memory';
 import { RuntimeContext } from '../runtime-context';
 import { createScorer } from '../scores';
 import { runScorer } from '../scores/hooks';
-import { MockStore } from '../storage';
+import { InMemoryStore, MockStore } from '../storage';
 import type { MastraModelOutput } from '../stream/base/output';
 import { createTool } from '../tools';
 import { delay } from '../utils';
 import { MessageList } from './message-list/index';
-import { assertNoDuplicateParts, MockMemory } from './test-utils';
+import { assertNoDuplicateParts } from './test-utils';
+import { MockMemory } from '../memory';
 import { Agent } from './index';
 
 config();
@@ -1136,7 +1137,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
       }
 
       // Create memory with generateTitle config using custom model
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
 
       // Override getMergedThreadConfig to return our test config
       mockMemory.getMergedThreadConfig = () => {
@@ -1318,7 +1320,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
         });
       }
 
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
 
       // Override getMergedThreadConfig to return dynamic model selection
       mockMemory.getMergedThreadConfig = () => {
@@ -1560,7 +1563,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
       let titleGenerationCallCount = 0;
       let agentCallCount = 0;
 
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
 
       // Test with generateTitle: true
       mockMemory.getMergedThreadConfig = () => {
@@ -1767,7 +1771,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
     });
 
     it('should handle errors in title generation gracefully', async () => {
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
 
       // Pre-create the thread with the expected title
       const originalTitle = 'New Thread 2024-01-01T00:00:00.000Z';
@@ -1851,7 +1856,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
     it('should not generate title when config is undefined or null', async () => {
       let titleGenerationCallCount = 0;
       let agentCallCount = 0;
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
 
       // Test with undefined config
       mockMemory.getMergedThreadConfig = () => {
@@ -2025,7 +2031,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
       let capturedPrompt = '';
       let usedLanguage = '';
 
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
 
       let titleModel: MockLanguageModelV1 | MockLanguageModelV2;
 
@@ -2264,7 +2271,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
       let capturedPrompt = '';
       const customInstructions = 'Generate a creative and engaging title based on the conversation';
 
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
 
       let titleModel: MockLanguageModelV1 | MockLanguageModelV2;
 
@@ -2407,7 +2415,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
     it('should use default instructions when instructions config is undefined', async () => {
       let capturedPrompt = '';
 
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
 
       let titleModel: MockLanguageModelV1 | MockLanguageModelV2;
 
@@ -2542,7 +2551,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
     });
 
     it('should handle errors in dynamic instructions gracefully', async () => {
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
 
       // Pre-create the thread with the expected title
       const originalTitle = 'New Thread 2024-01-01T00:00:00.000Z';
@@ -2669,7 +2679,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
     it('should handle empty or null instructions appropriately', async () => {
       let capturedPrompt = '';
 
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
 
       let titleModel1: MockLanguageModelV1 | MockLanguageModelV2;
       let titleModel2: MockLanguageModelV1 | MockLanguageModelV2;
@@ -3464,7 +3475,9 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
     });
 
     it('should create a new thread with metadata using generate', async () => {
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
+
       const agent = new Agent({
         name: 'test-agent',
         instructions: 'test',
@@ -3501,7 +3514,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
     });
 
     it('should update metadata for an existing thread using generate', async () => {
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
       const initialThread: StorageThreadType = {
         id: 'thread-1',
         resourceId: 'user-1',
@@ -3548,7 +3562,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
     });
 
     it('should not update metadata if it is the same using generate', async () => {
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
       const initialThread: StorageThreadType = {
         id: 'thread-1',
         resourceId: 'user-1',
@@ -3593,7 +3608,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
     });
 
     it('should create a new thread with metadata using stream', async () => {
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
       const agent = new Agent({
         name: 'test-agent',
         instructions: 'test',
@@ -3633,7 +3649,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
     });
 
     it('generate - should still work with deprecated threadId and resourceId', async () => {
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
       const agent = new Agent({
         name: 'test-agent',
         instructions: 'test',
@@ -3660,7 +3677,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
     });
 
     it('stream - should still work with deprecated threadId and resourceId', async () => {
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
       const agent = new Agent({
         name: 'test-agent',
         instructions: 'test',
@@ -4473,7 +4491,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
 
     describe('generate', () => {
       it('should rescue partial messages (including tool calls) if generate is aborted/interrupted', async () => {
-        const mockMemory = new MockMemory();
+        const storage = new InMemoryStore();
+        const mockMemory = new MockMemory({ storage });
         let saveCallCount = 0;
         let savedMessages: any[] = [];
         mockMemory.saveMessages = async function (...args) {
@@ -4556,10 +4575,9 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
         expect(caught).toBe(true);
 
         // After interruption, check what was saved
-        const messages = await mockMemory.getMessages({
+        const { messages } = await storage.listMessages({
           threadId: 'thread-partial-rescue-generate',
           resourceId: 'resource-partial-rescue-generate',
-          format: 'v2',
         });
 
         // User message should be saved
@@ -4585,7 +4603,9 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
       });
 
       it('should incrementally save messages across steps and tool calls', async () => {
-        const mockMemory = new MockMemory();
+        const storage = new InMemoryStore();
+        const mockMemory = new MockMemory({ storage });
+
         let saveCallCount = 0;
         mockMemory.saveMessages = async function (...args) {
           saveCallCount++;
@@ -4623,10 +4643,9 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
         }
 
         expect(saveCallCount).toBeGreaterThan(1);
-        const messages = await mockMemory.getMessages({
+        const { messages } = await storage.listMessages({
           threadId: 'thread-echo-generate',
           resourceId: 'resource-echo-generate',
-          format: 'v2',
         });
         expect(messages.length).toBeGreaterThan(0);
 
@@ -4643,7 +4662,9 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
       }, 500000);
 
       it('should incrementally save messages with multiple tools and multi-step generation', async () => {
-        const mockMemory = new MockMemory();
+        const storage = new InMemoryStore();
+        const mockMemory = new MockMemory({ storage });
+
         let saveCallCount = 0;
         mockMemory.saveMessages = async function (...args) {
           saveCallCount++;
@@ -4699,10 +4720,9 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
           );
         }
         expect(saveCallCount).toBeGreaterThan(1);
-        const messages = await mockMemory.getMessages({
+        const { messages } = await storage.listMessages({
           threadId: 'thread-multi-generate',
           resourceId: 'resource-multi-generate',
-          format: 'v2',
         });
         expect(messages.length).toBeGreaterThan(0);
         const assistantMsg = messages.find(m => m.role === 'assistant');
@@ -4718,7 +4738,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
       }, 500000);
 
       it('should persist the full message after a successful run', async () => {
-        const mockMemory = new MockMemory();
+        const storage = new InMemoryStore();
+        const mockMemory = new MockMemory({ storage });
         const agent = new Agent({
           name: 'test-agent-generate',
           instructions: 'test',
@@ -4737,10 +4758,9 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
           });
         }
 
-        const messages = await mockMemory.getMessages({
+        const { messages } = await storage.listMessages({
           threadId: 'thread-1-generate',
           resourceId: 'resource-1-generate',
-          format: 'v2',
         });
         // Check that the last message matches the expected final output
         expect(
@@ -4751,12 +4771,12 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
       });
 
       it('should only call saveMessages for the user message when no assistant parts are generated', async () => {
-        const mockMemory = new MockMemory();
+        const storage = new InMemoryStore();
+        const mockMemory = new MockMemory({ storage });
 
-        let messages = await mockMemory.getMessages({
+        let messagesResult = await storage.listMessages({
           threadId: `thread-2-${version}-generate`,
           resourceId: `resource-2-${version}-generate`,
-          format: 'v2',
         });
 
         let saveCallCount = 0;
@@ -4787,20 +4807,20 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
 
         expect(saveCallCount).toBe(1);
 
-        messages = await mockMemory.getMessages({
+        messagesResult = await storage.listMessages({
           threadId: `thread-2-${version}-generate`,
           resourceId: `resource-2-${version}-generate`,
-          format: 'v2',
         });
 
-        expect(messages.length).toBe(1);
-        expect(messages[0].role).toBe('user');
-        expect(messages[0].content.content).toBe('no progress');
+        expect(messagesResult.messages.length).toBe(1);
+        expect(messagesResult.messages[0].role).toBe('user');
+        expect(messagesResult.messages[0].content.content).toBe('no progress');
       });
     }, 500000);
 
     it('should not save any message if interrupted before any part is emitted', async () => {
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
       let saveCallCount = 0;
 
       mockMemory.saveMessages = async function (...args) {
@@ -4831,7 +4851,7 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
         expect(err.message).toBe('Immediate interruption');
       }
 
-      const messages = await mockMemory.getMessages({
+      const { messages } = await storage.listMessages({
         threadId: 'thread-3-generate',
         resourceId: 'resource-3-generate',
       });
@@ -4842,7 +4862,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
     });
 
     it('should not save thread if error occurs after starting response but before completion', async () => {
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
       const saveThreadSpy = vi.spyOn(mockMemory, 'saveThread');
 
       let errorModel: MockLanguageModelV1 | MockLanguageModelV2;
@@ -5311,7 +5332,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
     }
 
     it('should support static memory configuration', async () => {
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
       const agent = new Agent({
         name: 'static-memory-agent',
         instructions: 'test agent',
@@ -5324,8 +5346,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
     });
 
     it('should support dynamic memory configuration with runtimeContext', async () => {
-      const premiumMemory = new MockMemory();
-      const standardMemory = new MockMemory();
+      const premiumMemory = new MockMemory({ storage: new InMemoryStore() });
+      const standardMemory = new MockMemory({ storage: new InMemoryStore() });
 
       const agent = new Agent({
         name: 'dynamic-memory-agent',
@@ -5351,7 +5373,7 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
     });
 
     it('should support async dynamic memory configuration', async () => {
-      const mockMemory = new MockMemory();
+      const mockMemory = new MockMemory({ storage: new InMemoryStore() });
 
       const agent = new Agent({
         name: 'async-memory-agent',
@@ -5391,7 +5413,7 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
     });
 
     it('should work with memory in generate method with dynamic configuration', async () => {
-      const mockMemory = new MockMemory();
+      const mockMemory = new MockMemory({ storage: new InMemoryStore() });
 
       const agent = new Agent({
         name: 'generate-memory-agent',
@@ -5403,7 +5425,7 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
             return mockMemory;
           }
           // Return a default mock memory instead of undefined
-          return new MockMemory();
+          return new MockMemory({ storage: new InMemoryStore() });
         },
       });
 
@@ -5442,7 +5464,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
     });
 
     it('should work with memory in stream method with dynamic configuration', async () => {
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
 
       let model;
       if (version === 'v1') {
@@ -5501,7 +5524,7 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
         model,
         memory: ({ runtimeContext }) => {
           const enableMemory = runtimeContext.get('enableMemory');
-          return enableMemory ? mockMemory : new MockMemory();
+          return enableMemory ? mockMemory : new MockMemory({ storage: new InMemoryStore() });
         },
       });
 
@@ -5546,7 +5569,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
     });
 
     it('should preserve system messages from user input when memory is enabled', async () => {
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
 
       // Mock the LLM to capture what messages it receives
       let capturedMessages: any[] = [];
@@ -5651,7 +5675,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
     });
 
     it('should preserve system messages from user input when memory is enabled (stream)', async () => {
-      const mockMemory = new MockMemory();
+      const storage = new InMemoryStore();
+      const mockMemory = new MockMemory({ storage });
       let capturedMessages: any[] = [];
       let dummyModel: MockLanguageModelV1 | MockLanguageModelV2;
 
@@ -7116,7 +7141,8 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
 
   describe(`${version} - UIMessageWithMetadata support`, () => {
     let dummyModel: MockLanguageModelV1 | MockLanguageModelV2;
-    const mockMemory = new MockMemory();
+    const storage = new InMemoryStore();
+    const mockMemory = new MockMemory({ storage });
 
     beforeEach(() => {
       if (version === 'v1') {
@@ -7205,13 +7231,10 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
         });
       }
       // Verify messages were saved with metadata
-      const savedMessages = await mockMemory.getMessages({
+      const { messages: savedMessages } = await storage.listMessages({
         threadId: 'support-thread',
         resourceId: 'customer-12345',
-        format: 'v2',
-        selectBy: {
-          last: 10,
-        },
+        limit: 10,
       });
 
       expect(savedMessages.length).toBeGreaterThan(0);
@@ -7286,13 +7309,10 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
       expect(finalText).toBe('Response acknowledging metadata');
 
       // Verify messages were saved with metadata
-      const savedMessages = await mockMemory.getMessages({
+      const { messages: savedMessages } = await storage.listMessages({
         threadId: 'mobile-thread',
         resourceId: 'user-mobile',
-        format: 'v2',
-        selectBy: {
-          last: 10,
-        },
+        limit: 10,
       });
 
       expect(savedMessages.length).toBeGreaterThan(0);
@@ -7367,19 +7387,17 @@ function agentTests({ version }: { version: 'v1' | 'v2' }) {
         });
       }
       // Verify messages were saved correctly
-      const savedMessages = await mockMemory.getMessages({
+      const { messages: savedMessages } = await storage.listMessages({
         threadId: 'mixed-thread',
         resourceId: 'mixed-user',
-        format: 'v2',
-        selectBy: {
-          last: 10,
-        },
+        limit: 10,
       });
 
       expect(savedMessages.length).toBeGreaterThan(0);
 
       // Find messages and check metadata
-      const messagesAsV2 = savedMessages as MastraMessageV2[];
+      const messagesAsV2 = savedMessages;
+
       const firstUserMessage = messagesAsV2.find(
         m =>
           m.role === 'user' &&

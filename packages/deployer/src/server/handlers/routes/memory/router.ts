@@ -8,7 +8,6 @@ import {
   getMemoryStatusHandler,
   getMemoryConfigHandler,
   getMessagesHandler,
-  getMessagesPaginatedHandler,
   getThreadByIdHandler,
   getThreadsHandler,
   getThreadsPaginatedHandler,
@@ -675,55 +674,11 @@ export function memoryRoutes(bodyLimitOptions: BodyLimitOptions) {
     getThreadByIdHandler,
   );
 
-  router.get(
+  router.post(
     '/threads/:threadId/messages',
-    async (c, next) => {
-      c.header('Deprecation', 'true');
-      c.header(
-        'Warning',
-        '299 - "This endpoint is deprecated, use /api/memory/threads/:threadId/messages/paginated instead"',
-      );
-      c.header('Link', '</api/memory/threads/:threadId/messages/paginated>; rel="successor-version"');
-      return next();
-    },
     describeRoute({
-      description: 'Get messages for a thread',
-      tags: ['memory'],
-      parameters: [
-        {
-          name: 'threadId',
-          in: 'path',
-          required: true,
-          schema: { type: 'string' },
-        },
-        {
-          name: 'agentId',
-          in: 'query',
-          required: true,
-          schema: { type: 'string' },
-        },
-        {
-          name: 'limit',
-          in: 'query',
-          required: false,
-          schema: { type: 'number' },
-          description: 'Limit the number of messages to retrieve (default: 40)',
-        },
-      ],
-      responses: {
-        200: {
-          description: 'List of messages',
-        },
-      },
-    }),
-    getMessagesHandler,
-  );
-
-  // @TODO: Temporary api as we inform users that we are deprecating the original /api/memory/threads/:threadId/messages api.
-  router.get(
-    '/threads/:threadId/messages/paginated',
-    describeRoute({
-      description: 'Get paginated messages for a thread',
+      description:
+        'List messages for a thread with advanced filtering and pagination. Always returns v2 format messages.',
       tags: ['memory'],
       parameters: [
         {
@@ -731,49 +686,133 @@ export function memoryRoutes(bodyLimitOptions: BodyLimitOptions) {
           in: 'path',
           required: true,
           description: 'The unique identifier of the thread',
-          schema: {
-            type: 'string',
-          },
+          schema: { type: 'string' },
         },
         {
-          name: 'resourceId',
+          name: 'agentId',
           in: 'query',
-          required: false,
-          description: 'Filter messages by resource ID',
-          schema: {
-            type: 'string',
-          },
-        },
-        {
-          name: 'format',
-          in: 'query',
-          required: false,
-          description: 'Message format to return',
-          schema: {
-            type: 'string',
-            enum: ['v1', 'v2'],
-            default: 'v1',
-          },
-        },
-        {
-          name: 'selectBy',
-          in: 'query',
-          required: false,
-          description: 'JSON string containing selection criteria for messages',
-          schema: {
-            type: 'string',
-            example:
-              '{"pagination":{"page":0,"perPage":20,"dateRange":{"start":"2024-01-01T00:00:00Z","end":"2024-12-31T23:59:59Z"}},"include":[{"id":"msg-123","withPreviousMessages":5,"withNextMessages":3}]}',
-          },
+          required: true,
+          description: 'The agent ID for context',
+          schema: { type: 'string' },
         },
       ],
+      requestBody: {
+        required: false,
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                limit: {
+                  oneOf: [
+                    { type: 'number', minimum: 1 },
+                    { type: 'boolean', enum: [false] },
+                  ],
+                  description:
+                    'Number of messages to return. Use false to retrieve ALL messages (use with caution). Defaults to 40.',
+                },
+                offset: {
+                  type: 'number',
+                  minimum: 0,
+                  description:
+                    'Number of messages to skip. Use with limit for pagination (e.g., page 2 with limit 20 = offset 20). Defaults to 0.',
+                },
+                filter: {
+                  type: 'object',
+                  properties: {
+                    dateRange: {
+                      type: 'object',
+                      properties: {
+                        start: {
+                          type: 'string',
+                          format: 'date-time',
+                          description: 'Include only messages created on or after this date',
+                        },
+                        end: {
+                          type: 'string',
+                          format: 'date-time',
+                          description: 'Include only messages created on or before this date',
+                        },
+                      },
+                      description: 'Filter messages by creation date range',
+                    },
+                  },
+                  description: 'Filtering options for messages',
+                },
+                include: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    required: ['id'],
+                    properties: {
+                      id: {
+                        type: 'string',
+                        description: 'Message ID to include',
+                      },
+                      threadId: {
+                        type: 'string',
+                        description: 'Optional thread ID if different from main thread',
+                      },
+                      withPreviousMessages: {
+                        type: 'number',
+                        minimum: 0,
+                        description: 'Number of messages before this one to include',
+                      },
+                      withNextMessages: {
+                        type: 'number',
+                        minimum: 0,
+                        description: 'Number of messages after this one to include',
+                      },
+                    },
+                  },
+                  description: 'Array of message IDs with context (previous/next messages) to include in results',
+                },
+                resourceId: {
+                  type: 'string',
+                  description: 'Optional resource ID for filtering messages',
+                },
+              },
+            },
+          },
+        },
+      },
       responses: {
         200: {
-          description: 'List of messages',
+          description: 'List of messages with pagination metadata',
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  messages: {
+                    type: 'array',
+                    items: { type: 'object' },
+                    description: 'Array of messages in the specified format',
+                  },
+                  total: {
+                    type: 'number',
+                    description: 'Total number of messages matching the filter',
+                  },
+                  page: {
+                    type: 'number',
+                    description: 'Current page number (for backwards compatibility)',
+                  },
+                  perPage: {
+                    type: 'number',
+                    description: 'Number of messages per page (for backwards compatibility)',
+                  },
+                  hasMore: {
+                    type: 'boolean',
+                    description: 'Whether there are more messages available',
+                  },
+                },
+              },
+            },
+          },
         },
       },
     }),
-    getMessagesPaginatedHandler,
+    getMessagesHandler,
   );
 
   router.get(
